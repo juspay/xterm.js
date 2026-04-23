@@ -1,2 +1,2 @@
-lib
+# lib (unignored for git-dep consumption)
 node_modules

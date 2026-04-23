@@ -29,6 +29,7 @@ export class RenderService extends Disposable implements IRenderService {
   private _renderDebouncer: IRenderDebouncerWithCallback;
   private _pausedResizeTask: DebouncedIdleTask;
   private _observerDisposable = this._register(new MutableDisposable());
+  private _observer: IntersectionObserver | undefined;
 
   private _isPaused: boolean = false;
   private _needsFullRefresh: boolean = false;
@@ -124,11 +125,24 @@ export class RenderService extends Disposable implements IRenderService {
 
   private _registerIntersectionObserver(w: Window & typeof globalThis, screenElement: HTMLElement): void {
     // Detect whether IntersectionObserver is detected and enable renderer pause
-    // and resume based on terminal visibility if so
+    // and resume based on terminal visibility if so.
+    //
+    // Variant for xtermjs/xterm.js#5821 A/B: store the observer on `this`
+    // and explicitly null it on dispose, instead of wrapping the callback's
+    // `this` capture in a WeakRef. Per W3C, `disconnect()` does NOT release
+    // the callback (observer retains it so `.observe()` can be re-armed),
+    // so the observer itself is the JS-land root — dropping that ref lets
+    // the RenderService (and its service graph) GC.
     if ('IntersectionObserver' in w) {
-      const observer = new w.IntersectionObserver(e => this._handleIntersectionChange(e[e.length - 1]), { threshold: 0 });
-      observer.observe(screenElement);
-      this._observerDisposable.value = toDisposable(() => observer.disconnect());
+      this._observer = new w.IntersectionObserver(
+        e => this._handleIntersectionChange(e[e.length - 1]),
+        { threshold: 0 }
+      );
+      this._observer.observe(screenElement);
+      this._observerDisposable.value = toDisposable(() => {
+        this._observer?.disconnect();
+        this._observer = undefined;
+      });
     }
   }
 

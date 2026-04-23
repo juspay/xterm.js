@@ -1,8 +1,8 @@
 node_modules/
 *.swp
 .lock-wscript
-lib/
-out/
+# lib/ (unignored for git-dep consumption)
+# out/ (unignored for git-dep consumption)
 out-demo/
 out-test/
 out-esbuild/
